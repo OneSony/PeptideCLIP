@@ -55,6 +55,12 @@ class PocketAffinityModel(BaseUnicoreModel):
             default=1,
             help="recycling nums of decoder",
         )
+        parser.add_argument(
+            "--max-seq-len", 
+            type=int, 
+            default=512,
+            help="number of positional embeddings to learn"
+        )
 
     def __init__(self, args, pocket_dictionary):
         super().__init__()
@@ -278,7 +284,7 @@ def peptideclip_architecture(args):
     args.pocket1.attention_dropout = getattr(args, "pocket1_attention_dropout", 0.1)
     args.pocket1.activation_dropout = getattr(args, "pocket1_activation_dropout", 0.0)
     args.pocket1.pooler_dropout = getattr(args, "pocket1_pooler_dropout", 0.0)
-    args.pocket1.max_seq_len = getattr(args, "pocket1_max_seq_len", 512)
+    args.pocket1.max_seq_len = getattr(args, "max_seq_len", 512)
     args.pocket1.activation_fn = getattr(args, "pocket1_activation_fn", "gelu")
     args.pocket1.pooler_activation_fn = getattr(args, "pocket1_pooler_activation_fn", "tanh")
     args.pocket1.post_ln = getattr(args, "pocket1_post_ln", False)
@@ -298,7 +304,7 @@ def peptideclip_architecture(args):
     args.pocket2.attention_dropout = getattr(args, "pocket2_attention_dropout", 0.1)
     args.pocket2.activation_dropout = getattr(args, "pocket2_activation_dropout", 0.0)
     args.pocket2.pooler_dropout = getattr(args, "pocket2_pooler_dropout", 0.0)
-    args.pocket2.max_seq_len = getattr(args, "pocket2_max_seq_len", 512)
+    args.pocket2.max_seq_len = getattr(args, "max_seq_len", 512)
     args.pocket2.activation_fn = getattr(args, "pocket2_activation_fn", "gelu")
     args.pocket2.pooler_activation_fn = getattr(args, "pocket2_pooler_activation_fn", "tanh")
     args.pocket2.post_ln = getattr(args, "pocket2_post_ln", False)

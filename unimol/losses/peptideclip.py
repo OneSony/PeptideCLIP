@@ -94,6 +94,9 @@ class PocketContrastiveLoss(CrossEntropyLoss):
         return loss, sample_size, logging_output
 
     def compute_loss(self, model, net_output, sample, reduce=True):
+
+        # 直接使用模型输出的相似度矩阵（已经应用了温度缩放）
+        
         lprobs_pocket1 = F.log_softmax(net_output.float(), dim=-1)
         lprobs_pocket1 = lprobs_pocket1.view(-1, lprobs_pocket1.size(-1))
         sample_size = lprobs_pocket1.size(0)
