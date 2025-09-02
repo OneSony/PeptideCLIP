@@ -679,13 +679,19 @@ class PeptideCLIPInference:
             names: Names for points (for potential annotations)
             title: Plot title
         """
-        # Create color mapping
-        unique_labels = np.unique(labels)
-        colors = ['red' if label == 1 else 'blue' for label in labels]
+        # Separate points by label for different styling
+        label_0_mask = labels == 0
+        label_1_mask = labels == 1
         
-        # Create scatter plot
-        scatter = ax.scatter(umap_coords[:, 0], umap_coords[:, 1], 
-                           c=colors, alpha=0.6, s=50)
+        # Plot positive samples (label=1) first as background layer
+        if np.any(label_1_mask):
+            ax.scatter(umap_coords[label_1_mask, 0], umap_coords[label_1_mask, 1], 
+                      c='red', alpha=0.8, s=60, label='Positive (Label=1)')
+        
+        # Plot negative samples (label=0) on top with lower alpha
+        if np.any(label_0_mask):
+            ax.scatter(umap_coords[label_0_mask, 0], umap_coords[label_0_mask, 1], 
+                      c='blue', alpha=0.4, s=50, label='Negative (Label=0)')
         
         # Customize plot
         ax.set_title(title, fontsize=14, fontweight='bold')
@@ -695,9 +701,9 @@ class PeptideCLIPInference:
         # Add legend
         from matplotlib.lines import Line2D
         legend_elements = [Line2D([0], [0], marker='o', color='w', markerfacecolor='red', 
-                                 markersize=8, label='Positive (Label=1)'),
+                                 markersize=8, alpha=0.8, label='Positive (Label=1)'),
                           Line2D([0], [0], marker='o', color='w', markerfacecolor='blue', 
-                                 markersize=8, label='Negative (Label=0)')]
+                                 markersize=8, alpha=0.4, label='Negative (Label=0)')]
         ax.legend(handles=legend_elements, loc='upper right')
         
         # Add grid for better visualization
@@ -709,145 +715,6 @@ class PeptideCLIPInference:
         stats_text = f"Total: {total_count}\nPositive: {positive_count}\nNegative: {total_count - positive_count}"
         ax.text(0.02, 0.98, stats_text, transform=ax.transAxes, verticalalignment='top',
                 bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
-    
-    def compare_pocket_distributions(self, results, save_path=None):
-        """
-        Compare the distributions of pocket1 and pocket2 embeddings.
-        
-        Args:
-            results: Results dictionary from evaluate_dataset
-            save_path: Path to save the comparison plots
-        """
-        try:
-            logger.info("Comparing pocket1 and pocket2 embedding distributions...")
-            
-            # Get UMAP coordinates
-            umap_data = self.create_umap_visualization(results, save_path=None)
-            if umap_data is None:
-                return None
-            
-            pocket1_umap = umap_data['pocket1_umap']
-            pocket2_umap = umap_data['pocket2_umap']
-            labels = umap_data['labels']
-            
-            # Calculate distribution metrics
-            comparison_results = self._calculate_distribution_metrics(pocket1_umap, pocket2_umap, labels)
-            
-            # Create comparison visualization
-            self._create_comparison_plots(pocket1_umap, pocket2_umap, labels, comparison_results, save_path)
-            
-            return comparison_results
-            
-        except Exception as e:
-            logger.error(f"Error comparing pocket distributions: {e}")
-            return None
-    
-    def _calculate_distribution_metrics(self, pocket1_umap, pocket2_umap, labels):
-        """Calculate metrics to compare pocket1 and pocket2 distributions."""
-        from scipy.spatial.distance import pdist, squareform
-        from scipy.stats import wasserstein_distance
-        
-        results = {}
-        
-        # Calculate pairwise distances within each pocket type
-        pocket1_distances = pdist(pocket1_umap)
-        pocket2_distances = pdist(pocket2_umap)
-        
-        # Calculate mean distances
-        results['pocket1_mean_distance'] = np.mean(pocket1_distances)
-        results['pocket2_mean_distance'] = np.mean(pocket2_distances)
-        
-        # Calculate standard deviations
-        results['pocket1_std_distance'] = np.std(pocket1_distances)
-        results['pocket2_std_distance'] = np.std(pocket2_distances)
-        
-        # Calculate Wasserstein distance between the two distributions
-        try:
-            results['wasserstein_distance_x'] = wasserstein_distance(pocket1_umap[:, 0], pocket2_umap[:, 0])
-            results['wasserstein_distance_y'] = wasserstein_distance(pocket1_umap[:, 1], pocket2_umap[:, 1])
-        except:
-            results['wasserstein_distance_x'] = None
-            results['wasserstein_distance_y'] = None
-        
-        # Calculate label-specific metrics
-        for label_val in [0, 1]:
-            label_mask = labels == label_val
-            if np.sum(label_mask) > 1:  # Need at least 2 points for distance calculation
-                p1_label = pocket1_umap[label_mask]
-                p2_label = pocket2_umap[label_mask]
-                
-                if len(p1_label) > 1:
-                    p1_distances = pdist(p1_label)
-                    results[f'pocket1_label_{label_val}_mean_dist'] = np.mean(p1_distances)
-                
-                if len(p2_label) > 1:
-                    p2_distances = pdist(p2_label)
-                    results[f'pocket2_label_{label_val}_mean_dist'] = np.mean(p2_distances)
-        
-        return results
-    
-    def _create_comparison_plots(self, pocket1_umap, pocket2_umap, labels, metrics, save_path):
-        """Create comprehensive comparison plots."""
-        fig, axes = plt.subplots(2, 3, figsize=(24, 16))
-        
-        # Plot 1: Pocket1 UMAP
-        self._plot_umap(axes[0, 0], pocket1_umap, labels, None, "Pocket1 Embeddings")
-        
-        # Plot 2: Pocket2 UMAP
-        self._plot_umap(axes[0, 1], pocket2_umap, labels, None, "Pocket2 Embeddings")
-        
-        # Plot 3: Overlay comparison
-        axes[0, 2].scatter(pocket1_umap[:, 0], pocket1_umap[:, 1], 
-                          c='red', alpha=0.5, s=30, label='Pocket1')
-        axes[0, 2].scatter(pocket2_umap[:, 0], pocket2_umap[:, 1], 
-                          c='blue', alpha=0.5, s=30, label='Pocket2')
-        axes[0, 2].set_title('Pocket1 vs Pocket2 Overlay', fontsize=14, fontweight='bold')
-        axes[0, 2].legend()
-        axes[0, 2].grid(True, alpha=0.3)
-        
-        # Plot 4: Distance distributions
-        from scipy.spatial.distance import pdist
-        p1_distances = pdist(pocket1_umap)
-        p2_distances = pdist(pocket2_umap)
-        
-        axes[1, 0].hist(p1_distances, bins=50, alpha=0.7, label='Pocket1', color='red')
-        axes[1, 0].hist(p2_distances, bins=50, alpha=0.7, label='Pocket2', color='blue')
-        axes[1, 0].set_title('Pairwise Distance Distributions')
-        axes[1, 0].set_xlabel('Distance')
-        axes[1, 0].set_ylabel('Frequency')
-        axes[1, 0].legend()
-        
-        # Plot 5: Dimension distributions
-        axes[1, 1].hist(pocket1_umap[:, 0], bins=30, alpha=0.7, label='Pocket1 X', color='red')
-        axes[1, 1].hist(pocket2_umap[:, 0], bins=30, alpha=0.7, label='Pocket2 X', color='blue')
-        axes[1, 1].set_title('X Dimension Distributions')
-        axes[1, 1].set_xlabel('UMAP Dimension 1')
-        axes[1, 1].set_ylabel('Frequency')
-        axes[1, 1].legend()
-        
-        # Plot 6: Metrics summary
-        axes[1, 2].axis('off')
-        metrics_text = "Distribution Comparison Metrics:\n\n"
-        metrics_text += f"Pocket1 mean distance: {metrics.get('pocket1_mean_distance', 'N/A'):.4f}\n"
-        metrics_text += f"Pocket2 mean distance: {metrics.get('pocket2_mean_distance', 'N/A'):.4f}\n\n"
-        metrics_text += f"Pocket1 std distance: {metrics.get('pocket1_std_distance', 'N/A'):.4f}\n"
-        metrics_text += f"Pocket2 std distance: {metrics.get('pocket2_std_distance', 'N/A'):.4f}\n\n"
-        if metrics.get('wasserstein_distance_x') is not None:
-            metrics_text += f"Wasserstein distance (X): {metrics['wasserstein_distance_x']:.4f}\n"
-            metrics_text += f"Wasserstein distance (Y): {metrics['wasserstein_distance_y']:.4f}\n"
-        
-        axes[1, 2].text(0.1, 0.9, metrics_text, transform=axes[1, 2].transAxes, 
-                       fontsize=12, verticalalignment='top',
-                       bbox=dict(boxstyle='round', facecolor='lightgray', alpha=0.8))
-        
-        plt.tight_layout()
-        
-        if save_path:
-            comparison_path = save_path.replace('.png', '_comparison.png')
-            plt.savefig(comparison_path, dpi=300, bbox_inches='tight')
-            logger.info(f"Comparison visualization saved to: {comparison_path}")
-        
-        plt.show()
     
     def _save_embeddings_csv(self, results, csv_path):
         """Save basic results as CSV file (without embeddings) and embeddings separately."""
@@ -936,8 +803,6 @@ def main():
     parser.add_argument("--create_umap", action="store_true",
                        help="Create UMAP visualization for pocket embeddings")
     parser.add_argument("--umap_save_path", help="Path to save UMAP visualization")
-    parser.add_argument("--compare_distributions", action="store_true",
-                       help="Compare pocket1 and pocket2 embedding distributions")
     parser.add_argument("--umap_n_neighbors", type=int, default=15,
                        help="UMAP n_neighbors parameter")
     parser.add_argument("--umap_min_dist", type=float, default=0.1,
@@ -976,24 +841,6 @@ def main():
         else:
             logger.warning("UMAP visualization failed. Please check dependencies.")
     
-    # Compare distributions if requested
-    if args.compare_distributions:
-        logger.info("Comparing pocket distributions...")
-        comparison_results = inference_engine.compare_pocket_distributions(
-            results=results,
-            save_path=args.umap_save_path
-        )
-        
-        if comparison_results is not None:
-            logger.info("Distribution comparison completed successfully!")
-            logger.info("Distribution metrics:")
-            for key, value in comparison_results.items():
-                if value is not None:
-                    logger.info(f"  {key}: {value:.4f}")
-        else:
-            logger.warning("Distribution comparison failed.")
-    
-    logger.info("Evaluation completed successfully!")
 
 
 if __name__ == "__main__":
