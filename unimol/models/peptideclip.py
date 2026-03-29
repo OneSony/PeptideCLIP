@@ -322,10 +322,3 @@ def peptideclip_architecture(args):
 def peptideclip_base_architecture(args):
     """基础PeptideCLIP架构"""
     peptideclip_architecture(args)
-
-
-@register_model_architecture("peptideclip", "peptideclip_shared")
-def peptideclip_shared_architecture(args):
-    """共享编码器的PeptideCLIP架构"""
-    peptideclip_architecture(args)
-    # 可以在这里设置共享编码器的特殊参数

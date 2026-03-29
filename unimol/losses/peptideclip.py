@@ -65,7 +65,7 @@ class PocketContrastiveLoss(CrossEntropyLoss):
         logit_output = net_output[0]
         loss = self.compute_loss(model, logit_output, sample, reduce=reduce)
         sample_size = logit_output.size(0)
-        targets = torch.arange(sample_size, dtype=torch.long).cuda()
+        targets = torch.arange(sample_size, dtype=torch.long, device=logit_output.device)
         affinities = sample["target"]["finetune_target"].view(-1)
         
         if not self.training:
@@ -100,7 +100,7 @@ class PocketContrastiveLoss(CrossEntropyLoss):
         lprobs_pocket1 = F.log_softmax(net_output.float(), dim=-1)
         lprobs_pocket1 = lprobs_pocket1.view(-1, lprobs_pocket1.size(-1))
         sample_size = lprobs_pocket1.size(0)
-        targets = torch.arange(sample_size, dtype=torch.long).view(-1).cuda()
+        targets = torch.arange(sample_size, dtype=torch.long, device=net_output.device).view(-1)
 
         # pocket1 retrieve pocket2 (行方向检索)
         loss_pocket1 = F.nll_loss(
